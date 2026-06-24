@@ -1,0 +1,797 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>Ember & Oak — Coffee House</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,500;0,600;0,700;0,800;1,500;1,600&family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --coffee-dark:#2C1810;
+    --coffee-black:#1A1310;
+    --cream:#F5E6D3;
+    --cream-white:#FFF8EF;
+    --terracotta:#C8703D;
+    --gold:#B8860B;
+    --gold-light:#D4A24C;
+    --line: rgba(245,230,211,0.14);
+    --shadow: 0 20px 60px rgba(20,10,5,0.35);
+    --ease: cubic-bezier(.22,.61,.36,1);
+  }
+
+  *{margin:0;padding:0;box-sizing:border-box;}
+  html{scroll-behavior:smooth;}
+  body{
+    background: var(--coffee-black);
+    color: var(--cream-white);
+    font-family:'Outfit', sans-serif;
+    overflow-x:hidden;
+    -webkit-tap-highlight-color: transparent;
+  }
+  h1,h2,h3,h4{font-family:'Playfair Display', serif; font-weight:700; letter-spacing:0.01em;}
+  a{color:inherit; text-decoration:none;}
+  img{max-width:100%; display:block;}
+  ::selection{background:var(--terracotta); color:#fff;}
+
+  @media (prefers-reduced-motion: reduce){
+    *{animation-duration:0.001ms !important; animation-iteration-count:1 !important; transition-duration:0.001ms !important; scroll-behavior:auto !important;}
+  }
+
+  /* ---------- Grain overlay ---------- */
+  .grain{
+    position:fixed; inset:0; pointer-events:none; z-index:999;
+    opacity:0.045; mix-blend-mode:overlay;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='100'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+
+  /* ---------- Custom cursor accent (desktop only) ---------- */
+  .glow-cursor{
+    position:fixed; width:380px; height:380px; border-radius:50%;
+    background: radial-gradient(circle, rgba(200,112,61,0.12), transparent 70%);
+    pointer-events:none; z-index:1; transform:translate(-50%,-50%);
+    transition: left .15s linear, top .15s linear;
+    display:none;
+  }
+  @media (hover:hover) and (pointer:fine){ .glow-cursor{display:block;} }
+
+  /* ---------- Loader ---------- */
+  .loader{
+    position:fixed; inset:0; background:var(--coffee-black); z-index:1000;
+    display:flex; align-items:center; justify-content:center;
+    transition: opacity .8s var(--ease), visibility .8s;
+  }
+  .loader.hide{opacity:0; visibility:hidden;}
+  .loader-cup{position:relative; width:70px; height:60px;}
+  .loader-cup svg{width:100%; height:100%;}
+  .loader-steam{position:absolute; top:-30px; left:50%; width:3px; height:30px; background:linear-gradient(to top, rgba(245,230,211,0.6), transparent); border-radius:3px; transform:translateX(-50%); animation: steamRise 1.6s ease-in-out infinite;}
+  .loader-steam:nth-child(2){left:35%; animation-delay:.3s;}
+  .loader-steam:nth-child(3){left:65%; animation-delay:.6s;}
+  @keyframes steamRise{
+    0%{transform:translateX(-50%) translateY(0) scaleY(1); opacity:0;}
+    30%{opacity:0.7;}
+    100%{transform:translateX(-50%) translateY(-40px) scaleY(1.4); opacity:0;}
+  }
+  .loader-text{position:absolute; bottom:35%; font-family:'Playfair Display',serif; letter-spacing:0.3em; font-size:11px; text-transform:uppercase; color:var(--gold-light); opacity:0; animation: fadeInUp 1s var(--ease) .4s forwards;}
+  @keyframes fadeInUp{from{opacity:0; transform:translateY(10px);} to{opacity:1; transform:translateY(0);}}
+
+  /* ---------- Nav ---------- */
+  header{
+    position:fixed; top:0; left:0; right:0; z-index:500;
+    display:flex; align-items:center; justify-content:space-between;
+    padding:22px 6vw;
+    transition: padding .4s var(--ease), background .4s var(--ease), border-color .4s var(--ease);
+    border-bottom:1px solid transparent;
+  }
+  header.scrolled{
+    padding:12px 6vw;
+    background:rgba(26,19,16,0.86);
+    backdrop-filter: blur(14px);
+    border-bottom:1px solid var(--line);
+  }
+  .logo{
+    display:flex; align-items:center; gap:10px;
+    font-family:'Playfair Display',serif; font-size:22px; font-weight:700; color:var(--cream-white);
+  }
+  .logo .mark{
+    width:34px; height:34px; border-radius:50%;
+    border:1.5px solid var(--gold-light);
+    display:flex; align-items:center; justify-content:center;
+    font-size:15px; color:var(--gold-light);
+    transition: transform .5s var(--ease);
+  }
+  .logo:hover .mark{transform:rotate(160deg);}
+  .logo .amp{color:var(--terracotta); font-style:italic; font-weight:500;}
+
+  nav ul{display:flex; gap:42px; list-style:none;}
+  nav a{
+    font-size:14px; letter-spacing:0.04em; text-transform:uppercase; font-weight:500;
+    color:var(--cream); position:relative; padding-bottom:6px;
+  }
+  nav a::after{
+    content:''; position:absolute; left:0; bottom:0; width:0; height:1px;
+    background:var(--terracotta); transition: width .35s var(--ease);
+  }
+  nav a:hover::after{width:100%;}
+
+  .nav-cta{
+    display:inline-flex; align-items:center; gap:8px;
+    border:1px solid var(--gold-light); color:var(--cream-white);
+    padding:10px 22px; border-radius:999px; font-size:13px; letter-spacing:0.05em; text-transform:uppercase;
+    transition: background .35s var(--ease), color .35s var(--ease), transform .25s var(--ease);
+  }
+  .nav-cta:hover{background:var(--gold-light); color:var(--coffee-black); transform:translateY(-2px);}
+
+  .nav-toggle{display:none; flex-direction:column; gap:5px; cursor:pointer; z-index:600; width:30px;}
+  .nav-toggle span{width:100%; height:2px; background:var(--cream-white); transition: all .3s var(--ease);}
+
+  /* ---------- Hero ---------- */
+  .hero{
+    position:relative; min-height:100vh; display:flex; align-items:center;
+    padding:140px 6vw 80px; overflow:hidden;
+    background:
+      radial-gradient(ellipse 80% 60% at 80% 10%, rgba(200,112,61,0.18), transparent 60%),
+      radial-gradient(ellipse 60% 50% at 10% 90%, rgba(184,134,11,0.10), transparent 60%),
+      var(--coffee-black);
+  }
+  .hero-bg-blob{
+    position:absolute; border-radius:50%; filter:blur(60px); pointer-events:none;
+  }
+  .blob1{width:500px; height:500px; background:rgba(200,112,61,0.16); top:-150px; right:-100px;}
+  .blob2{width:380px; height:380px; background:rgba(184,134,11,0.10); bottom:-100px; left:-80px;}
+
+  .hero-grid{
+    display:grid; grid-template-columns:1.1fr 0.9fr; gap:60px; align-items:center;
+    width:100%; max-width:1280px; margin:0 auto; position:relative; z-index:2;
+  }
+  .hero-eyebrow{
+    display:inline-flex; align-items:center; gap:10px;
+    font-size:13px; letter-spacing:0.18em; text-transform:uppercase; color:var(--gold-light);
+    margin-bottom:24px; opacity:0; transform:translateY(16px);
+    animation: revealUp .9s var(--ease) .15s forwards;
+  }
+  .hero-eyebrow .rule{width:34px; height:1px; background:var(--gold-light);}
+  .hero h1{
+    font-size:clamp(46px, 6.4vw, 84px); line-height:1.04; color:var(--cream-white);
+    margin-bottom:26px;
+  }
+  .hero h1 .line{display:block; overflow:hidden;}
+  .hero h1 .line span{display:inline-block; opacity:0; transform:translateY(110%); animation: revealUp .9s var(--ease) forwards;}
+  .hero h1 .line:nth-child(1) span{animation-delay:.25s;}
+  .hero h1 .line:nth-child(2) span{animation-delay:.4s;}
+  .hero h1 em{font-style:italic; color:var(--terracotta); font-weight:500;}
+
+  .hero p.lead{
+    font-size:18px; line-height:1.7; color:rgba(245,230,211,0.78); max-width:460px; margin-bottom:38px;
+    opacity:0; transform:translateY(16px); animation: revealUp .9s var(--ease) .6s forwards;
+  }
+  .hero-actions{display:flex; gap:18px; flex-wrap:wrap; opacity:0; transform:translateY(16px); animation: revealUp .9s var(--ease) .75s forwards;}
+
+  @keyframes revealUp{to{opacity:1; transform:translateY(0);}}
+
+  .btn-primary{
+    background:var(--terracotta); color:#fff; padding:16px 34px; border-radius:999px;
+    font-size:14px; letter-spacing:0.04em; text-transform:uppercase; font-weight:600;
+    display:inline-flex; align-items:center; gap:10px; border:none; cursor:pointer;
+    transition: transform .3s var(--ease), box-shadow .3s var(--ease), background .3s var(--ease);
+    box-shadow: 0 10px 30px rgba(200,112,61,0.35);
+  }
+  .btn-primary:hover{transform:translateY(-3px); box-shadow:0 16px 36px rgba(200,112,61,0.5);}
+  .btn-primary:active{transform:translateY(-1px) scale(0.98);}
+
+  .btn-ghost{
+    color:var(--cream-white); padding:16px 30px; border-radius:999px; border:1px solid var(--line);
+    font-size:14px; letter-spacing:0.04em; text-transform:uppercase; font-weight:500;
+    display:inline-flex; align-items:center; gap:10px;
+    transition: border-color .3s var(--ease), background .3s var(--ease), transform .3s var(--ease);
+  }
+  .btn-ghost:hover{border-color:var(--gold-light); background:rgba(245,230,211,0.04); transform:translateY(-3px);}
+
+  /* hero cup visual */
+  .hero-visual{
+    position:relative; display:flex; justify-content:center; align-items:center; height:520px;
+    opacity:0; animation: fadeIn 1.2s var(--ease) .5s forwards;
+  }
+  @keyframes fadeIn{to{opacity:1;}}
+  .cup-ring{
+    position:absolute; width:420px; height:420px; border-radius:50%;
+    border:1px dashed rgba(212,162,76,0.3);
+    animation: spinSlow 40s linear infinite;
+  }
+  @keyframes spinSlow{to{transform:rotate(360deg);}}
+  .hero-photo{
+    width:380px; height:460px; border-radius:18px; overflow:hidden; position:relative;
+    box-shadow: var(--shadow);
+    transform: rotate(-2deg);
+    border:6px solid var(--coffee-dark);
+  }
+  .hero-photo img{width:100%; height:100%; object-fit:cover;}
+  .steam-wrap{position:absolute; top:-50px; left:50%; transform:translateX(-50%); display:flex; gap:10px;}
+  .steam{width:4px; height:50px; background:linear-gradient(to top, rgba(245,230,211,0.45), transparent); border-radius:4px; animation:steamFloat 3.2s ease-in-out infinite;}
+  .steam:nth-child(2){animation-delay:.6s; height:60px;}
+  .steam:nth-child(3){animation-delay:1.2s;}
+  @keyframes steamFloat{
+    0%,100%{opacity:0; transform:translateY(0) scaleY(0.8) rotate(0deg);}
+    50%{opacity:0.7; transform:translateY(-25px) scaleY(1.3) rotate(3deg);}
+  }
+  .floating-badge{
+    position:absolute; bottom:18px; right:-22px; background:var(--cream-white); color:var(--coffee-black);
+    padding:16px 20px; border-radius:14px; box-shadow:var(--shadow); text-align:center;
+    animation: floatY 4s ease-in-out infinite;
+  }
+  @keyframes floatY{0%,100%{transform:translateY(0);} 50%{transform:translateY(-10px);}}
+  .floating-badge .num{font-family:'Playfair Display',serif; font-size:26px; font-weight:800; color:var(--terracotta); line-height:1;}
+  .floating-badge .lbl{font-size:11px; letter-spacing:0.06em; text-transform:uppercase; color:var(--coffee-dark); margin-top:2px;}
+
+  .scroll-cue{
+    position:absolute; bottom:36px; left:50%; transform:translateX(-50%);
+    display:flex; flex-direction:column; align-items:center; gap:8px;
+    font-size:11px; letter-spacing:0.18em; text-transform:uppercase; color:rgba(245,230,211,0.5);
+    opacity:0; animation: revealUp .9s var(--ease) 1.1s forwards;
+  }
+  .scroll-cue .stick{width:1px; height:34px; background:linear-gradient(to bottom, var(--gold-light), transparent); position:relative; overflow:hidden;}
+  .scroll-cue .dot{position:absolute; width:3px; height:8px; background:var(--gold-light); left:-1px; border-radius:2px; animation:scrollDot 1.8s ease-in-out infinite;}
+  @keyframes scrollDot{0%{top:0; opacity:1;} 90%{opacity:0;} 100%{top:30px; opacity:0;}}
+
+  /* ---------- Section generic ---------- */
+  section{position:relative; padding:130px 6vw;}
+  .section-inner{max-width:1280px; margin:0 auto;}
+  .eyebrow{
+    display:flex; align-items:center; gap:12px; font-size:13px; letter-spacing:0.18em;
+    text-transform:uppercase; color:var(--terracotta); margin-bottom:18px; font-weight:600;
+  }
+  .eyebrow .rule{width:28px; height:1px; background:var(--terracotta);}
+  .section-title{font-size:clamp(32px,4.4vw,52px); color:var(--cream-white); max-width:680px; line-height:1.12;}
+  .section-sub{font-size:17px; color:rgba(245,230,211,0.65); max-width:520px; margin-top:20px; line-height:1.7;}
+
+  .reveal{opacity:0; transform:translateY(40px); transition: opacity .9s var(--ease), transform .9s var(--ease);}
+  .reveal.in-view{opacity:1; transform:translateY(0);}
+  .reveal-stagger > *{opacity:0; transform:translateY(30px); transition: opacity .7s var(--ease), transform .7s var(--ease);}
+  .reveal-stagger.in-view > *{opacity:1; transform:translateY(0);}
+  .reveal-stagger.in-view > *:nth-child(1){transition-delay:.05s;}
+  .reveal-stagger.in-view > *:nth-child(2){transition-delay:.15s;}
+  .reveal-stagger.in-view > *:nth-child(3){transition-delay:.25s;}
+  .reveal-stagger.in-view > *:nth-child(4){transition-delay:.35s;}
+
+  /* ---------- About / Story ---------- */
+  .story{display:grid; grid-template-columns:0.85fr 1.15fr; gap:70px; align-items:center;}
+  .story-images{position:relative; height:480px;}
+  .story-img-a{width:72%; height:78%; border-radius:16px; overflow:hidden; box-shadow:var(--shadow); border:5px solid var(--coffee-dark);}
+  .story-img-a img{width:100%; height:100%; object-fit:cover;}
+  .story-img-b{
+    position:absolute; bottom:0; right:0; width:55%; height:55%;
+    border-radius:16px; overflow:hidden; box-shadow:var(--shadow); border:5px solid var(--coffee-black);
+  }
+  .story-img-b img{width:100%; height:100%; object-fit:cover;}
+  .story-stat{
+    position:absolute; top:6%; left:60%; background:var(--terracotta); color:#fff; padding:18px 22px;
+    border-radius:14px; box-shadow:0 16px 36px rgba(200,112,61,0.4); text-align:center; z-index:3;
+    animation: floatY 5s ease-in-out infinite;
+  }
+  .story-stat .num{font-family:'Playfair Display',serif; font-size:28px; font-weight:800;}
+  .story-stat .lbl{font-size:10px; letter-spacing:0.08em; text-transform:uppercase; opacity:0.9;}
+
+  .story-copy p{font-size:16.5px; line-height:1.85; color:rgba(245,230,211,0.78); margin-top:22px; max-width:520px;}
+  .story-marks{display:flex; gap:40px; margin-top:42px;}
+  .story-mark{}
+  .story-mark .num{font-family:'Playfair Display',serif; font-size:34px; color:var(--gold-light); font-weight:800;}
+  .story-mark .lbl{font-size:12.5px; color:rgba(245,230,211,0.6); margin-top:4px; letter-spacing:0.03em;}
+
+  /* ---------- Menu ---------- */
+  .menu-tabs{display:flex; gap:14px; margin:50px 0 44px; flex-wrap:wrap;}
+  .menu-tab{
+    padding:11px 22px; border-radius:999px; border:1px solid var(--line); font-size:13.5px;
+    letter-spacing:0.03em; cursor:pointer; background:transparent; color:rgba(245,230,211,0.7);
+    transition: all .35s var(--ease);
+  }
+  .menu-tab.active{background:var(--terracotta); border-color:var(--terracotta); color:#fff;}
+  .menu-tab:hover:not(.active){border-color:var(--gold-light); color:var(--cream-white);}
+
+  .menu-grid{display:grid; grid-template-columns:repeat(3, 1fr); gap:26px;}
+  .menu-panel{display:none;}
+  .menu-panel.active{display:grid; grid-template-columns:repeat(3,1fr); gap:26px;}
+
+  .menu-card{
+    background:linear-gradient(160deg, rgba(245,230,211,0.05), rgba(245,230,211,0.015));
+    border:1px solid var(--line); border-radius:18px; padding:28px;
+    transition: transform .45s var(--ease), border-color .45s var(--ease), box-shadow .45s var(--ease);
+    position:relative; overflow:hidden;
+  }
+  .menu-card::before{
+    content:''; position:absolute; inset:0; opacity:0; border-radius:18px;
+    background: radial-gradient(circle at 30% 0%, rgba(200,112,61,0.18), transparent 60%);
+    transition: opacity .45s var(--ease);
+  }
+  .menu-card:hover{transform:translateY(-8px); border-color:rgba(212,162,76,0.4); box-shadow:0 20px 40px rgba(0,0,0,0.3);}
+  .menu-card:hover::before{opacity:1;}
+  .menu-card-top{display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:14px; position:relative; z-index:1;}
+  .menu-card h4{font-size:20px; color:var(--cream-white); font-weight:600;}
+  .menu-card .price{font-family:'Playfair Display',serif; color:var(--gold-light); font-size:19px; font-weight:700; white-space:nowrap; margin-left:14px;}
+  .menu-card p{font-size:14px; color:rgba(245,230,211,0.55); line-height:1.65; position:relative; z-index:1;}
+  .menu-card .tag{
+    display:inline-block; margin-top:14px; font-size:10.5px; letter-spacing:0.07em; text-transform:uppercase;
+    color:var(--terracotta); border:1px solid rgba(200,112,61,0.4); padding:4px 10px; border-radius:999px;
+  }
+
+  /* ---------- Gallery ---------- */
+  .gallery{display:grid; grid-template-columns:repeat(4, 1fr); grid-auto-rows:200px; gap:16px;}
+  .gallery-item{
+    border-radius:16px; overflow:hidden; position:relative; cursor:pointer;
+  }
+  .gallery-item img{width:100%; height:100%; object-fit:cover; transition: transform .7s var(--ease), filter .5s ease;}
+  .gallery-item:hover img{transform:scale(1.12); filter:brightness(0.7);}
+  .gallery-item:nth-child(1){grid-column:span 2; grid-row:span 2;}
+  .gallery-item:nth-child(4){grid-row:span 2;}
+  .gallery-cap{
+    position:absolute; inset:0; display:flex; align-items:flex-end; padding:18px;
+    background:linear-gradient(to top, rgba(20,10,5,0.75), transparent 55%);
+    opacity:0; transition:opacity .4s var(--ease);
+  }
+  .gallery-item:hover .gallery-cap{opacity:1;}
+  .gallery-cap span{font-family:'Playfair Display',serif; font-style:italic; color:var(--cream-white); font-size:15px;}
+
+  /* ---------- Testimonials ---------- */
+  .testimonial-track-wrap{overflow:hidden; margin-top:50px; position:relative;}
+  .testimonial-track-wrap::before, .testimonial-track-wrap::after{
+    content:''; position:absolute; top:0; bottom:0; width:80px; z-index:2; pointer-events:none;
+  }
+  .testimonial-track-wrap::before{left:0; background:linear-gradient(to right, var(--coffee-black), transparent);}
+  .testimonial-track-wrap::after{right:0; background:linear-gradient(to left, var(--coffee-black), transparent);}
+  .testimonial-track{display:flex; gap:24px; width:max-content; animation: scrollLeft 32s linear infinite;}
+  .testimonial-track:hover{animation-play-state:paused;}
+  @keyframes scrollLeft{from{transform:translateX(0);} to{transform:translateX(-50%);}}
+  .t-card{
+    width:360px; flex-shrink:0; background:rgba(245,230,211,0.04); border:1px solid var(--line);
+    border-radius:18px; padding:30px;
+  }
+  .t-stars{color:var(--gold-light); font-size:15px; letter-spacing:3px; margin-bottom:16px;}
+  .t-card p{font-size:15.5px; line-height:1.7; color:rgba(245,230,211,0.8); margin-bottom:20px;}
+  .t-person{display:flex; align-items:center; gap:12px;}
+  .t-avatar{width:42px; height:42px; border-radius:50%; background:var(--terracotta); display:flex; align-items:center; justify-content:center; font-family:'Playfair Display',serif; font-weight:700; color:#fff;}
+  .t-name{font-size:14px; color:var(--cream-white); font-weight:600;}
+  .t-role{font-size:12px; color:rgba(245,230,211,0.5);}
+
+  /* ---------- Visit / Map info ---------- */
+  .visit{display:grid; grid-template-columns:1fr 1fr; gap:60px; align-items:center;}
+  .visit-card{
+    background:linear-gradient(160deg, rgba(200,112,61,0.1), rgba(184,134,11,0.04));
+    border:1px solid var(--line); border-radius:24px; padding:50px;
+  }
+  .visit-row{display:flex; gap:18px; padding:20px 0; border-bottom:1px solid var(--line);}
+  .visit-row:last-child{border-bottom:none;}
+  .visit-icon{width:42px; height:42px; border-radius:50%; background:rgba(200,112,61,0.15); display:flex; align-items:center; justify-content:center; flex-shrink:0; color:var(--terracotta); font-size:17px;}
+  .visit-row h4{font-size:15px; color:var(--cream-white); margin-bottom:4px;}
+  .visit-row p{font-size:14px; color:rgba(245,230,211,0.6); line-height:1.6;}
+  .map-visual{
+    height:440px; border-radius:24px; overflow:hidden; position:relative; border:1px solid var(--line);
+    background: linear-gradient(160deg, rgba(245,230,211,0.05), rgba(245,230,211,0.02));
+  }
+  .map-visual img{width:100%; height:100%; object-fit:cover; filter:saturate(0.7) brightness(0.75);}
+  .map-pin{
+    position:absolute; top:50%; left:50%; transform:translate(-50%,-100%);
+    width:46px; height:46px; border-radius:50%; background:var(--terracotta);
+    display:flex; align-items:center; justify-content:center; color:#fff; font-size:20px;
+    box-shadow:0 10px 26px rgba(200,112,61,0.5);
+    animation: pinBounce 2.4s ease-in-out infinite;
+  }
+  @keyframes pinBounce{0%,100%{transform:translate(-50%,-100%);} 50%{transform:translate(-50%,-115%);}}
+  .map-pin::after{
+    content:''; position:absolute; bottom:-26px; left:50%; transform:translateX(-50%);
+    width:60px; height:60px; border-radius:50%; border:2px solid var(--terracotta);
+    animation: pinPulse 2.4s ease-out infinite;
+  }
+  @keyframes pinPulse{0%{transform:translateX(-50%) scale(0.3); opacity:0.8;} 100%{transform:translateX(-50%) scale(1.4); opacity:0;}}
+
+  /* ---------- CTA / Contract banner ---------- */
+  .cta-banner{
+    margin:0 6vw; border-radius:32px; padding:90px 6vw; text-align:center; position:relative; overflow:hidden;
+    background: linear-gradient(135deg, var(--coffee-dark), var(--coffee-black));
+    border:1px solid var(--line);
+  }
+  .cta-banner::before{
+    content:''; position:absolute; inset:0;
+    background: radial-gradient(circle at 50% 0%, rgba(200,112,61,0.22), transparent 60%);
+  }
+  .cta-banner h2{font-size:clamp(30px,4.6vw,50px); color:var(--cream-white); max-width:680px; margin:0 auto 22px; position:relative; z-index:1;}
+  .cta-banner p{font-size:16.5px; color:rgba(245,230,211,0.7); max-width:480px; margin:0 auto 38px; position:relative; z-index:1;}
+  .cta-actions{display:flex; justify-content:center; gap:18px; flex-wrap:wrap; position:relative; z-index:1;}
+
+  /* ---------- Footer ---------- */
+  footer{padding:70px 6vw 30px; border-top:1px solid var(--line);}
+  .footer-grid{display:grid; grid-template-columns:1.3fr 1fr 1fr 1fr; gap:50px; max-width:1280px; margin:0 auto;}
+  .footer-brand p{font-size:14.5px; color:rgba(245,230,211,0.55); margin-top:16px; line-height:1.7; max-width:280px;}
+  .footer-col h5{font-size:13px; letter-spacing:0.08em; text-transform:uppercase; color:var(--gold-light); margin-bottom:18px;}
+  .footer-col ul{list-style:none; display:flex; flex-direction:column; gap:11px;}
+  .footer-col a{font-size:14.5px; color:rgba(245,230,211,0.6); transition:color .3s;}
+  .footer-col a:hover{color:var(--cream-white);}
+  .footer-bottom{
+    max-width:1280px; margin:60px auto 0; padding-top:26px; border-top:1px solid var(--line);
+    display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:14px;
+    font-size:13px; color:rgba(245,230,211,0.45);
+  }
+  .social-row{display:flex; gap:14px;}
+  .social-row a{width:36px; height:36px; border-radius:50%; border:1px solid var(--line); display:flex; align-items:center; justify-content:center; transition: all .3s var(--ease);}
+  .social-row a:hover{border-color:var(--gold-light); background:rgba(212,162,76,0.1); transform:translateY(-3px);}
+
+  /* ---------- Demo watermark badge ---------- */
+  .demo-badge{
+    position:fixed; bottom:22px; left:22px; z-index:400;
+    background:rgba(26,19,16,0.9); border:1px solid var(--gold-light); color:var(--gold-light);
+    padding:9px 16px; border-radius:999px; font-size:11.5px; letter-spacing:0.06em; text-transform:uppercase;
+    backdrop-filter:blur(8px); box-shadow:var(--shadow);
+    display:flex; align-items:center; gap:8px;
+  }
+  .demo-badge .pulse{width:7px; height:7px; border-radius:50%; background:var(--terracotta); animation:dotPulse 1.6s ease-in-out infinite;}
+  @keyframes dotPulse{0%,100%{opacity:1; transform:scale(1);} 50%{opacity:0.4; transform:scale(0.7);}}
+
+  /* ---------- Back to top ---------- */
+  .to-top{
+    position:fixed; bottom:22px; right:22px; z-index:400; width:48px; height:48px; border-radius:50%;
+    background:var(--terracotta); color:#fff; display:flex; align-items:center; justify-content:center;
+    box-shadow:var(--shadow); cursor:pointer; opacity:0; pointer-events:none; transform:translateY(10px);
+    transition: all .4s var(--ease); border:none; font-size:18px;
+  }
+  .to-top.show{opacity:1; pointer-events:auto; transform:translateY(0);}
+  .to-top:hover{transform:translateY(-4px);}
+
+  /* ---------- Responsive ---------- */
+  @media (max-width:1080px){
+    .hero-grid{grid-template-columns:1fr; text-align:center;}
+    .hero p.lead{margin-left:auto; margin-right:auto;}
+    .hero-actions{justify-content:center;}
+    .hero-visual{height:420px; margin-top:20px;}
+    .story{grid-template-columns:1fr; gap:90px;}
+    .story-images{max-width:480px; margin:0 auto; width:100%;}
+    .menu-grid, .menu-panel.active{grid-template-columns:repeat(2,1fr);}
+    .gallery{grid-template-columns:repeat(2,1fr); grid-auto-rows:220px;}
+    .gallery-item:nth-child(1){grid-column:span 2;}
+    .visit{grid-template-columns:1fr; gap:40px;}
+    .footer-grid{grid-template-columns:1fr 1fr; gap:40px;}
+  }
+  @media (max-width:760px){
+    nav ul{display:none;}
+    .nav-toggle{display:flex;}
+    .nav-cta{display:none;}
+    header{padding:18px 6vw;}
+    section{padding:90px 6vw;}
+    .menu-grid, .menu-panel.active{grid-template-columns:1fr;}
+    .menu-tabs{overflow-x:auto; -webkit-overflow-scrolling:touch; padding-bottom:6px;}
+    .gallery{grid-template-columns:1fr 1fr;}
+    .footer-grid{grid-template-columns:1fr; gap:36px;}
+    .footer-bottom{flex-direction:column; text-align:center;}
+    .cta-banner{padding:60px 6vw; margin:0 4vw;}
+    .demo-badge{font-size:10.5px; padding:7px 12px; bottom:16px; left:16px;}
+    .to-top{bottom:16px; right:16px; width:42px; height:42px;}
+    .floating-badge{right:0;}
+  }
+
+  /* Mobile nav drawer */
+  .mobile-nav{
+    position:fixed; top:0; right:0; height:100vh; width:78%; max-width:320px; z-index:550;
+    background:var(--coffee-dark); padding:100px 36px 40px; transform:translateX(100%);
+    transition: transform .5s var(--ease); display:flex; flex-direction:column; gap:30px;
+    box-shadow:-20px 0 60px rgba(0,0,0,0.4);
+  }
+  .mobile-nav.open{transform:translateX(0);}
+  .mobile-nav a{font-family:'Playfair Display',serif; font-size:26px; color:var(--cream-white);}
+  .mobile-overlay{
+    position:fixed; inset:0; background:rgba(0,0,0,0.5); z-index:540; opacity:0; pointer-events:none;
+    transition:opacity .4s var(--ease);
+  }
+  .mobile-overlay.show{opacity:1; pointer-events:auto;}
+</style>
+</head>
+<body>
+
+<div class="grain"></div>
+<div class="glow-cursor" id="glowCursor"></div>
+
+<div class="loader" id="loader">
+  <div class="loader-cup">
+    <div class="loader-steam"></div><div class="loader-steam"></div><div class="loader-steam"></div>
+    <svg viewBox="0 0 70 60" fill="none">
+      <path d="M8 18h54l-4 28a8 8 0 0 1-8 7H20a8 8 0 0 1-8-7L8 18z" stroke="#D4A24C" stroke-width="2.5"/>
+      <path d="M62 22c8 0 8 16 0 16" stroke="#D4A24C" stroke-width="2.5"/>
+      <line x1="4" y1="18" x2="66" y2="18" stroke="#D4A24C" stroke-width="2.5"/>
+    </svg>
+  </div>
+  <div class="loader-text">Ember &amp; Oak</div>
+</div>
+
+<header id="siteHeader">
+  <a href="#home" class="logo">
+    <span class="mark">☕</span>
+    Ember <span class="amp">&amp;</span> Oak
+  </a>
+  <nav>
+    <ul>
+      <li><a href="#home">Home</a></li>
+      <li><a href="#story">Our Story</a></li>
+      <li><a href="#menu">Menu</a></li>
+      <li><a href="#gallery">Gallery</a></li>
+      <li><a href="#visit">Visit</a></li>
+    </ul>
+  </nav>
+  <a href="#visit" class="nav-cta">Reserve a Table</a>
+  <div class="nav-toggle" id="navToggle"><span></span><span></span><span></span></div>
+</header>
+
+<div class="mobile-overlay" id="mobileOverlay"></div>
+<div class="mobile-nav" id="mobileNav">
+  <a href="#home">Home</a>
+  <a href="#story">Our Story</a>
+  <a href="#menu">Menu</a>
+  <a href="#gallery">Gallery</a>
+  <a href="#visit">Visit</a>
+</div>
+
+<section class="hero" id="home">
+  <div class="hero-bg-blob blob1"></div>
+  <div class="hero-bg-blob blob2"></div>
+  <div class="hero-grid">
+    <div>
+      <div class="hero-eyebrow"><span class="rule"></span> Small-batch roasted, daily</div>
+      <h1>
+        <span class="line"><span>Slow mornings,</span></span>
+        <span class="line"><span>brewed with <em>soul.</em></span></span>
+      </h1>
+      <p class="lead">Ember &amp; Oak is a neighborhood coffee house where single-origin beans, fresh pastry, and warm light meet — a place built for lingering, not rushing.</p>
+      <div class="hero-actions">
+        <a href="#menu" class="btn-primary">View the Menu →</a>
+        <a href="#visit" class="btn-ghost">Find Us</a>
+      </div>
+    </div>
+    <div class="hero-visual">
+      <div class="cup-ring"></div>
+      <div class="hero-photo">
+        <div class="steam-wrap"><div class="steam"></div><div class="steam"></div><div class="steam"></div></div>
+        <img src="https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?q=80&w=900&auto=format&fit=crop" alt="Latte art coffee cup" loading="lazy">
+      </div>
+      <div class="floating-badge"><div class="num">4.9</div><div class="lbl">★ 1.2k Reviews</div></div>
+    </div>
+  </div>
+  <div class="scroll-cue"><span>Scroll</span><div class="stick"><div class="dot"></div></div></div>
+</section>
+
+<section id="story">
+  <div class="section-inner story">
+    <div class="story-images reveal">
+      <div class="story-stat"><div class="num">12</div><div class="lbl">Years Roasting</div></div>
+      <div class="story-img-a"><img src="https://images.unsplash.com/photo-1554118811-1e0d58224f24?q=80&w=800&auto=format&fit=crop" alt="Cafe interior seating" loading="lazy"></div>
+      <div class="story-img-b"><img src="https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?q=80&w=600&auto=format&fit=crop" alt="Fresh pastries display" loading="lazy"></div>
+    </div>
+    <div class="story-copy reveal">
+      <div class="eyebrow"><span class="rule"></span> Our Story</div>
+      <h2 class="section-title">A corner table, a roaster, and twelve years of regulars.</h2>
+      <p>Ember &amp; Oak started in 2014 as a single roaster in a garage and a folding table at the farmer's market. Today it's a full coffee house — but the values haven't moved: source honestly, roast small, and make every cup feel like it was made for the person holding it.</p>
+      <p>Our beans travel from three family-run farms to your cup in under three weeks. The pastries come out of our oven before sunrise. The chairs are mismatched on purpose.</p>
+      <div class="story-marks">
+        <div class="story-mark"><div class="num">18</div><div class="lbl">Signature Drinks</div></div>
+        <div class="story-mark"><div class="num">3</div><div class="lbl">Farm Partners</div></div>
+        <div class="story-mark"><div class="num">40k+</div><div class="lbl">Cups / Year</div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="menu">
+  <div class="section-inner">
+    <div class="eyebrow reveal"><span class="rule"></span> The Menu</div>
+    <h2 class="section-title reveal">Crafted in-house, every single day.</h2>
+    <p class="section-sub reveal">A short menu, done properly — from the espresso bar to the pastry case.</p>
+
+    <div class="menu-tabs reveal">
+      <button class="menu-tab active" data-tab="coffee">Coffee</button>
+      <button class="menu-tab" data-tab="specials">Specials</button>
+      <button class="menu-tab" data-tab="pastry">Pastry</button>
+    </div>
+
+    <div class="menu-panel active" data-panel="coffee">
+      <div class="menu-card"><div class="menu-card-top"><h4>Classic Espresso</h4><span class="price">$3.50</span></div><p>Double shot, our house blend — dark cocoa, low acidity.</p><span class="tag">Best Seller</span></div>
+      <div class="menu-card"><div class="menu-card-top"><h4>Oat Milk Latte</h4><span class="price">$5.00</span></div><p>Silky steamed oat milk over espresso, light caramel notes.</p></div>
+      <div class="menu-card"><div class="menu-card-top"><h4>Pour-Over Single Origin</h4><span class="price">$5.50</span></div><p>Rotating farm selection, brewed fresh to order.</p><span class="tag">New</span></div>
+      <div class="menu-card"><div class="menu-card-top"><h4>Cortado</h4><span class="price">$4.25</span></div><p>Equal parts espresso and warm milk, no foam.</p></div>
+      <div class="menu-card"><div class="menu-card-top"><h4>Cold Brew</h4><span class="price">$4.75</span></div><p>Steeped 18 hours, served over ice with a citrus twist.</p></div>
+      <div class="menu-card"><div class="menu-card-top"><h4>Matcha Oat Latte</h4><span class="price">$5.25</span></div><p>Ceremonial-grade matcha, oat milk, light honey.</p></div>
+    </div>
+
+    <div class="menu-panel" data-panel="specials">
+      <div class="menu-card"><div class="menu-card-top"><h4>Maple Cardamom Latte</h4><span class="price">$5.75</span></div><p>Espresso, steamed milk, house maple-cardamom syrup.</p><span class="tag">Seasonal</span></div>
+      <div class="menu-card"><div class="menu-card-top"><h4>Affogato</h4><span class="price">$6.00</span></div><p>House vanilla bean ice cream, drowned in hot espresso.</p></div>
+      <div class="menu-card"><div class="menu-card-top"><h4>Spanish Latte</h4><span class="price">$5.25</span></div><p>Condensed milk, double espresso, light cinnamon dust.</p></div>
+    </div>
+
+    <div class="menu-panel" data-panel="pastry">
+      <div class="menu-card"><div class="menu-card-top"><h4>Butter Croissant</h4><span class="price">$3.75</span></div><p>Laminated 24 times, baked fresh every morning.</p><span class="tag">Best Seller</span></div>
+      <div class="menu-card"><div class="menu-card-top"><h4>Pistachio Danish</h4><span class="price">$4.50</span></div><p>House pistachio cream, toasted pistachio crumble.</p></div>
+      <div class="menu-card"><div class="menu-card-top"><h4>Sourdough Banana Bread</h4><span class="price">$4.00</span></div><p>Naturally leavened, walnut crumble topping.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="gallery">
+  <div class="section-inner">
+    <div class="eyebrow reveal"><span class="rule"></span> Inside Ember &amp; Oak</div>
+    <h2 class="section-title reveal">A look at the room.</h2>
+    <div class="gallery reveal-stagger" style="margin-top:46px;">
+      <div class="gallery-item"><img src="https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?q=80&w=900&auto=format&fit=crop" alt="Latte art"><div class="gallery-cap"><span>Morning pour-over</span></div></div>
+      <div class="gallery-item"><img src="https://images.unsplash.com/photo-1554118811-1e0d58224f24?q=80&w=700&auto=format&fit=crop" alt="Cafe seating"><div class="gallery-cap"><span>The window seats</span></div></div>
+      <div class="gallery-item"><img src="https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?q=80&w=700&auto=format&fit=crop" alt="Pastry case"><div class="gallery-cap"><span>Fresh from the oven</span></div></div>
+      <div class="gallery-item"><img src="https://images.unsplash.com/photo-1442512595331-e89e73853f31?q=80&w=700&auto=format&fit=crop" alt="Coffee beans"><div class="gallery-cap"><span>Roasted weekly</span></div></div>
+    </div>
+  </div>
+</section>
+
+<section style="padding-top:0;">
+  <div class="section-inner">
+    <div class="eyebrow reveal"><span class="rule"></span> Regulars Say</div>
+    <h2 class="section-title reveal">Word of mouth, mostly.</h2>
+  </div>
+  <div class="testimonial-track-wrap">
+    <div class="testimonial-track" id="tTrack">
+      <div class="t-card"><div class="t-stars">★★★★★</div><p>"My order is ready before I even reach the counter — they remember it. That's the whole reason I keep coming back."</p><div class="t-person"><div class="t-avatar">R</div><div><div class="t-name">Riya M.</div><div class="t-role">Regular, 3 years</div></div></div></div>
+      <div class="t-card"><div class="t-stars">★★★★★</div><p>"Best pour-over in the city, hands down. The staff actually talk you through the farm notes."</p><div class="t-person"><div class="t-avatar">A</div><div><div class="t-name">Arjun K.</div><div class="t-role">Coffee enthusiast</div></div></div></div>
+      <div class="t-card"><div class="t-stars">★★★★★</div><p>"I work from the corner table most mornings. Good wifi, better coffee, and nobody rushes you out."</p><div class="t-person"><div class="t-avatar">P</div><div><div class="t-name">Priya S.</div><div class="t-role">Freelancer</div></div></div></div>
+      <div class="t-card"><div class="t-stars">★★★★★</div><p>"The pistachio danish alone is worth the trip. I've converted my entire office."</p><div class="t-person"><div class="t-avatar">S</div><div><div class="t-name">Sameer D.</div><div class="t-role">First-time visitor</div></div></div></div>
+      <!-- duplicate set for seamless loop -->
+      <div class="t-card"><div class="t-stars">★★★★★</div><p>"My order is ready before I even reach the counter — they remember it. That's the whole reason I keep coming back."</p><div class="t-person"><div class="t-avatar">R</div><div><div class="t-name">Riya M.</div><div class="t-role">Regular, 3 years</div></div></div></div>
+      <div class="t-card"><div class="t-stars">★★★★★</div><p>"Best pour-over in the city, hands down. The staff actually talk you through the farm notes."</p><div class="t-person"><div class="t-avatar">A</div><div><div class="t-name">Arjun K.</div><div class="t-role">Coffee enthusiast</div></div></div></div>
+      <div class="t-card"><div class="t-stars">★★★★★</div><p>"I work from the corner table most mornings. Good wifi, better coffee, and nobody rushes you out."</p><div class="t-person"><div class="t-avatar">P</div><div><div class="t-name">Priya S.</div><div class="t-role">Freelancer</div></div></div></div>
+      <div class="t-card"><div class="t-stars">★★★★★</div><p>"The pistachio danish alone is worth the trip. I've converted my entire office."</p><div class="t-person"><div class="t-avatar">S</div><div><div class="t-name">Sameer D.</div><div class="t-role">First-time visitor</div></div></div></div>
+    </div>
+  </div>
+</section>
+
+<section id="visit">
+  <div class="section-inner visit">
+    <div class="reveal">
+      <div class="eyebrow"><span class="rule"></span> Visit Us</div>
+      <h2 class="section-title" style="margin-bottom:30px;">Come in, sit down, stay a while.</h2>
+      <div class="visit-card">
+        <div class="visit-row">
+          <div class="visit-icon">📍</div>
+          <div><h4>Address</h4><p>14 Lindenwood Lane, Koch Bihar, West Bengal</p></div>
+        </div>
+        <div class="visit-row">
+          <div class="visit-icon">🕘</div>
+          <div><h4>Hours</h4><p>Mon–Fri: 7:00 AM – 8:00 PM<br>Sat–Sun: 8:00 AM – 9:00 PM</p></div>
+        </div>
+        <div class="visit-row">
+          <div class="visit-icon">☎</div>
+          <div><h4>Reservations</h4><p>+91 98765 43210 — for groups of 6 or more</p></div>
+        </div>
+      </div>
+    </div>
+    <div class="map-visual reveal">
+      <img src="https://images.unsplash.com/photo-1554118811-1e0d58224f24?q=80&w=900&auto=format&fit=crop" alt="Map area view">
+      <div class="map-pin">☕</div>
+    </div>
+  </div>
+</section>
+
+<section style="padding-top:0;">
+  <div class="cta-banner reveal">
+    <h2>This is just the demo. Imagine the full experience.</h2>
+    <p>Online ordering, table reservations, a loyalty program, and a CMS your team can update daily — all built once we sign off together.</p>
+    <div class="cta-actions">
+      <a href="#" class="btn-primary">Let's Build It →</a>
+      <a href="#visit" class="btn-ghost">Talk to Us</a>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="footer-grid">
+    <div class="footer-brand">
+      <a href="#home" class="logo"><span class="mark">☕</span>Ember <span class="amp">&amp;</span> Oak</a>
+      <p>A neighborhood coffee house built on small-batch roasting, honest sourcing, and slow mornings.</p>
+    </div>
+    <div class="footer-col">
+      <h5>Explore</h5>
+      <ul><li><a href="#story">Our Story</a></li><li><a href="#menu">Menu</a></li><li><a href="#gallery">Gallery</a></li><li><a href="#visit">Visit</a></li></ul>
+    </div>
+    <div class="footer-col">
+      <h5>Contact</h5>
+      <ul><li><a href="#">hello@emberoak.cafe</a></li><li><a href="#">+91 98765 43210</a></li><li><a href="#">14 Lindenwood Lane</a></li></ul>
+    </div>
+    <div class="footer-col">
+      <h5>Follow</h5>
+      <div class="social-row">
+        <a href="#" aria-label="Instagram">📷</a>
+        <a href="#" aria-label="Facebook">📘</a>
+        <a href="#" aria-label="WhatsApp">💬</a>
+      </div>
+    </div>
+  </div>
+  <div class="footer-bottom">
+    <span>© 2026 Ember &amp; Oak Coffee House. Demo concept only.</span>
+    <span>Designed as a sample for client review</span>
+  </div>
+</footer>
+
+<div class="demo-badge"><span class="pulse"></span> Live Demo Preview</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+
+<script>
+  // Loader
+  window.addEventListener('load', () => {
+    setTimeout(() => document.getElementById('loader').classList.add('hide'), 600);
+  });
+
+  // Header scroll state
+  const header = document.getElementById('siteHeader');
+  const toTop = document.getElementById('toTop');
+  window.addEventListener('scroll', () => {
+    if(window.scrollY > 40){ header.classList.add('scrolled'); } else { header.classList.remove('scrolled'); }
+    if(window.scrollY > 600){ toTop.classList.add('show'); } else { toTop.classList.remove('show'); }
+  });
+  toTop.addEventListener('click', () => window.scrollTo({top:0, behavior:'smooth'}));
+
+  // Mobile nav
+  const navToggle = document.getElementById('navToggle');
+  const mobileNav = document.getElementById('mobileNav');
+  const mobileOverlay = document.getElementById('mobileOverlay');
+  function closeMobileNav(){
+    mobileNav.classList.remove('open');
+    mobileOverlay.classList.remove('show');
+    navToggle.classList.remove('open');
+  }
+  navToggle.addEventListener('click', () => {
+    mobileNav.classList.toggle('open');
+    mobileOverlay.classList.toggle('show');
+  });
+  mobileOverlay.addEventListener('click', closeMobileNav);
+  mobileNav.querySelectorAll('a').forEach(a => a.addEventListener('click', closeMobileNav));
+
+  // Scroll reveal via IntersectionObserver
+  const revealEls = document.querySelectorAll('.reveal, .reveal-stagger');
+  const io = new IntersectionObserver((entries) => {
+    entries.forEach(entry => {
+      if(entry.isIntersecting){
+        entry.target.classList.add('in-view');
+        io.unobserve(entry.target);
+      }
+    });
+  }, {threshold:0.15});
+  revealEls.forEach(el => io.observe(el));
+
+  // Menu tabs
+  const tabs = document.querySelectorAll('.menu-tab');
+  const panels = document.querySelectorAll('.menu-panel');
+  tabs.forEach(tab => {
+    tab.addEventListener('click', () => {
+      tabs.forEach(t => t.classList.remove('active'));
+      panels.forEach(p => p.classList.remove('active'));
+      tab.classList.add('active');
+      document.querySelector(`.menu-panel[data-panel="${tab.dataset.tab}"]`).classList.add('active');
+    });
+  });
+
+  // Glow cursor (desktop)
+  const glow = document.getElementById('glowCursor');
+  if(window.matchMedia('(hover: hover) and (pointer: fine)').matches){
+    window.addEventListener('mousemove', (e) => {
+      glow.style.left = e.clientX + 'px';
+      glow.style.top = e.clientY + 'px';
+    });
+  }
+
+  // Smooth anchor scroll w/ header offset
+  document.querySelectorAll('a[href^="#"]').forEach(anchor => {
+    anchor.addEventListener('click', function(e){
+      const targetId = this.getAttribute('href');
+      if(targetId.length > 1){
+        const target = document.querySelector(targetId);
+        if(target){
+          e.preventDefault();
+          const offset = window.innerWidth < 760 ? 70 : 90;
+          window.scrollTo({top: target.offsetTop - offset, behavior:'smooth'});
+        }
+      }
+    });
+  });
+</script>
+
+</body>
+</html>
